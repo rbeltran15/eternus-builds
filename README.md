@@ -50,15 +50,25 @@ Open **http://localhost:3000** in your browser. Press `Ctrl + C` in PowerShell t
 ## 3. Put it online for your friends (free)
 
 1. Create a free account at **https://github.com**, then create a **new empty repository** (for example `eternus-builds`).
-2. In this folder, run these commands, replacing `YOUR-NAME` with your GitHub username:
+2. Git is already set up in this folder with a first commit. Connect it to GitHub by running these commands, replacing `YOUR-NAME` with your GitHub username. A GitHub sign-in window will open the first time.
 
    ```powershell
-   git init
-   git add .
-   git commit -m "First version"
-   git branch -M main
    git remote add origin https://github.com/YOUR-NAME/eternus-builds.git
    git push -u origin main
+   ```
+
+   Optional: to keep your commits private, set the email to your GitHub no-reply address. You'll find it under GitHub → Settings → Emails.
+
+   ```powershell
+   git config user.email "YOUR-ID+YOUR-NAME@users.noreply.github.com"
+   ```
+
+   After making changes later, save them and push like this:
+
+   ```powershell
+   git add .
+   git commit -m "Describe your change"
+   git push
    ```
 
 3. Go to **https://vercel.com**, sign up with your GitHub account, click **Add New → Project**, pick your repository and click **Deploy**. You don't need to change any settings.
