@@ -1,0 +1,86 @@
+# Eternus Builds
+
+A Deadlock stats site that shows what **Eternus-rank** players actually buy and play:
+
+- **Tier list** (`/`): every hero's win rate, pick rate and KDA in Eternus matches over the last 30 days
+- **Hero page** (`/hero/1`, etc.): the most-picked items, split into early, mid and late game, plus the most-used published builds
+
+All data comes from the free public [Deadlock API](https://deadlock-api.com). The site refreshes it once an hour.
+
+---
+
+## 1. One-time setup (install the tools)
+
+Open **PowerShell** and run:
+
+```powershell
+winget install OpenJS.NodeJS.LTS
+```
+
+```powershell
+winget install Git.Git
+```
+
+Then **close and reopen PowerShell** (and VS Code or Claude, if they're open) so the new commands are found. Check that it worked:
+
+```powershell
+node -v
+```
+
+## 2. Run it on your computer
+
+In PowerShell, go to this folder and install the packages. You only need to do this once:
+
+```powershell
+cd "$HOME\OneDrive\Documents\Deaqdlock app"
+```
+
+```powershell
+npm install
+```
+
+Start the site:
+
+```powershell
+npm run dev
+```
+
+Open **http://localhost:3000** in your browser. Press `Ctrl + C` in PowerShell to stop it.
+
+## 3. Put it online for your friends (free)
+
+1. Create a free account at **https://github.com**, then create a **new empty repository** (for example `eternus-builds`).
+2. In this folder, run these commands, replacing `YOUR-NAME` with your GitHub username:
+
+   ```powershell
+   git init
+   git add .
+   git commit -m "First version"
+   git branch -M main
+   git remote add origin https://github.com/YOUR-NAME/eternus-builds.git
+   git push -u origin main
+   ```
+
+3. Go to **https://vercel.com**, sign up with your GitHub account, click **Add New → Project**, pick your repository and click **Deploy**. You don't need to change any settings.
+4. After about a minute you get a link like `eternus-builds.vercel.app`. Send it to your friends.
+
+Each time you `git push` new changes, Vercel updates the site automatically.
+
+---
+
+## Where things are
+
+| File | What it does |
+| --- | --- |
+| `lib/api.ts` | Every call to the Deadlock API. `ETERNUS` sets the rank filter (badges 110–116). |
+| `lib/stats.ts` | Math: win and pick rates, tier cutoffs (S ≥ 53% …), early/mid/late item grouping. |
+| `app/page.tsx` | The tier list page. |
+| `app/hero/[id]/page.tsx` | The hero page (items and builds). |
+| `components/` | Reusable pieces: hero table, item icons, build cards. |
+
+**Easy tweaks**
+- **Include more ranks:** change `ETERNUS.min` in `lib/api.ts` (for example `100` adds Ascendant).
+- **Change tier cutoffs:** edit `tierFor` in `lib/stats.ts`.
+- **Show more items per phase:** change `ITEMS_PER_PHASE` in `lib/stats.ts`.
+
+Eternus is a small player pool, so less popular heroes may have only a few dozen matches. The site warns you when the data is thin.
