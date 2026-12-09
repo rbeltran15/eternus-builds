@@ -11,6 +11,7 @@ export const ITEMS_PER_PHASE = 12;
 export const COUNTER_MIN_MATCHES = 100; // item needs this many games vs the hero to count
 export const COUNTER_PRIOR_GAMES = 200; // pulls small samples toward the item's normal win rate
 export const COUNTERS_TO_SHOW = 3;
+export const COUNTER_MIN_BUY_LIFT = 1.15; // must be bought at least 15% more often vs the hero than normal
 
 export function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
@@ -126,32 +127,38 @@ export function groupItemsByPhase(
 
 export type CounterRow = {
   item: Item;
-  score: number; // how much better than normal this item does vs the hero (0.034 = +3.4%)
+  buyLift: number; // 1.96 = bought 96% more often vs this hero than normal
+  score: number; // win-rate boost vs this hero compared to normal (0.021 = +2.1%)
   winRateVs: number;
   matches: number;
 };
 
-function overallWinRate(stats: ItemStat[]): number {
+function totals(stats: ItemStat[]) {
   let wins = 0;
   let matches = 0;
   for (const s of stats) {
     wins += s.wins;
     matches += s.matches;
   }
-  return matches > 0 ? wins / matches : 0.5;
+  return { wins, matches, winRate: matches > 0 ? wins / matches : 0.5 };
 }
 
-// Finds the items whose win rate rises the most when the enemy team has a given hero.
+// A real counter is an item top players SWITCH TO when facing a hero (they buy it
+// much more often than usual) and that doesn't hurt their win rate.
+// Generic strong items (Refresher, cooldown items...) are bought about as often
+// against everyone, so the buy-rate check filters them out.
 export function findCounterItems(
   vsStats: ItemStat[],
   baseStats: ItemStat[],
   items: Map<number, Item>,
 ): CounterRow[] {
   const baseById = new Map(baseStats.map((s) => [s.item_id, s]));
+  const vsTotal = totals(vsStats);
+  const baseTotal = totals(baseStats);
 
   // If the hero is weak, everyone facing them wins more, no matter what they buy.
   // Subtract that so we only credit the item itself.
-  const matchupEffect = overallWinRate(vsStats) - overallWinRate(baseStats);
+  const matchupEffect = vsTotal.winRate - baseTotal.winRate;
 
   const rows: CounterRow[] = [];
   for (const s of vsStats) {
@@ -162,8 +169,11 @@ export function findCounterItems(
     // What we'd expect this item to win vs the hero if it were NOT a counter.
     const expectedWr = winRate(base.wins, base.matches) + matchupEffect;
     const adjustedWr = (s.wins + COUNTER_PRIOR_GAMES * expectedWr) / (s.matches + COUNTER_PRIOR_GAMES);
+    // Share of all purchases vs this hero, compared to the usual share.
+    const buyLift = s.matches / vsTotal.matches / (base.matches / baseTotal.matches);
     rows.push({
       item,
+      buyLift,
       score: adjustedWr - expectedWr,
       winRateVs: winRate(s.wins, s.matches),
       matches: s.matches,
@@ -171,7 +181,7 @@ export function findCounterItems(
   }
 
   return rows
-    .filter((r) => r.score > 0)
-    .sort((a, b) => b.score - a.score)
+    .filter((r) => r.buyLift >= COUNTER_MIN_BUY_LIFT && r.score >= 0)
+    .sort((a, b) => b.buyLift - a.buyLift)
     .slice(0, COUNTERS_TO_SHOW);
 }

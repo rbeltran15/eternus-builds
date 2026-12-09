@@ -81,10 +81,11 @@ export default async function HeroPage({ params }: { params: Promise<{ id: strin
       <section>
         <h2 className="text-xl font-semibold">Counter items vs {hero.name}</h2>
         <p className="mb-4 text-sm text-muted">
-          Items whose win rate rises most when the enemy team has {hero.name}. Based on Eternus + Ascendant games.
+          Items that top players switch to when the enemy team has {hero.name}: bought much more often than usual,
+          without lowering their win rate. Based on Eternus + Ascendant games.
         </p>
         {counters.length === 0 ? (
-          <p className="text-sm text-muted">Not enough data yet.</p>
+          <p className="text-sm text-muted">No clear counter items for {hero.name} right now.</p>
         ) : (
           <div className="grid gap-3 sm:grid-cols-3">
             {counters.map((c, i) => (
