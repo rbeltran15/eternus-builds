@@ -9,6 +9,10 @@ const ONE_HOUR = 3600;
 export const ETERNUS = { min: 110, max: 116 };
 const RANK_FILTER = `min_average_badge=${ETERNUS.min}&max_average_badge=${ETERNUS.max}`;
 
+// Counter items need more games, so they use Eternus + Ascendant (tier 10 = badges 100+).
+export const HIGH_RANKS = { min: 100, max: 116 };
+const HIGH_RANK_FILTER = `min_average_badge=${HIGH_RANKS.min}&max_average_badge=${HIGH_RANKS.max}`;
+
 // ---------- Types (only the fields we use) ----------
 
 export type Hero = {
@@ -126,6 +130,16 @@ export function getHeroStats(): Promise<HeroStat[]> {
 
 export function getItemStats(heroId: number): Promise<ItemStat[]> {
   return getJson<ItemStat[]>(`/v1/analytics/item-stats?hero_ids=${heroId}&${RANK_FILTER}`);
+}
+
+// Item stats for players whose ENEMY team had this hero (Eternus + Ascendant).
+export function getItemStatsVsHero(heroId: number): Promise<ItemStat[]> {
+  return getJson<ItemStat[]>(`/v1/analytics/item-stats?enemy_hero_ids=${heroId}&${HIGH_RANK_FILTER}`);
+}
+
+// Normal item stats across all games (Eternus + Ascendant), used as the comparison point.
+export function getBaselineItemStats(): Promise<ItemStat[]> {
+  return getJson<ItemStat[]>(`/v1/analytics/item-stats?${HIGH_RANK_FILTER}`);
 }
 
 export function getBuildStats(heroId: number): Promise<BuildStat[]> {

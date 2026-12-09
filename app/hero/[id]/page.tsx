@@ -1,17 +1,20 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
+  getBaselineItemStats,
   getBuild,
   getBuildStats,
   getHeroes,
   getHeroStats,
   getItems,
   getItemStats,
+  getItemStatsVsHero,
   heroImage,
 } from "@/lib/api";
-import { buildHeroRows, groupItemsByPhase, pct, PHASES } from "@/lib/stats";
+import { buildHeroRows, findCounterItems, groupItemsByPhase, pct, PHASES } from "@/lib/stats";
 import ItemRowCard from "@/components/ItemRowCard";
 import BuildCard from "@/components/BuildCard";
+import CounterCard from "@/components/CounterCard";
 
 export const revalidate = 3600;
 
@@ -22,12 +25,14 @@ export default async function HeroPage({ params }: { params: Promise<{ id: strin
   const heroId = Number(id);
   if (!Number.isInteger(heroId)) notFound();
 
-  const [heroes, heroStats, items, itemStats, buildStats] = await Promise.all([
+  const [heroes, heroStats, items, itemStats, buildStats, vsStats, baseStats] = await Promise.all([
     getHeroes(),
     getHeroStats(),
     getItems(),
     getItemStats(heroId),
     getBuildStats(heroId),
+    getItemStatsVsHero(heroId),
+    getBaselineItemStats(),
   ]);
 
   const hero = heroes.find((h) => h.id === heroId);
@@ -35,6 +40,7 @@ export default async function HeroPage({ params }: { params: Promise<{ id: strin
 
   const row = buildHeroRows(heroes, heroStats, heroImage).find((r) => r.id === heroId)!;
   const phases = groupItemsByPhase(itemStats, items, row.matches);
+  const counters = findCounterItems(vsStats, baseStats, items);
 
   const topBuildStats = [...buildStats].sort((a, b) => b.matches - a.matches).slice(0, BUILDS_TO_SHOW);
   const builds = await Promise.all(topBuildStats.map((s) => getBuild(s.hero_build_id).catch(() => null)));
@@ -70,6 +76,23 @@ export default async function HeroPage({ params }: { params: Promise<{ id: strin
           Only {row.matches} Eternus matches recently, so these numbers may be unreliable.
         </p>
       )}
+
+      {/* Counter items */}
+      <section>
+        <h2 className="text-xl font-semibold">Counter items vs {hero.name}</h2>
+        <p className="mb-4 text-sm text-muted">
+          Items whose win rate rises most when the enemy team has {hero.name}. Based on Eternus + Ascendant games.
+        </p>
+        {counters.length === 0 ? (
+          <p className="text-sm text-muted">Not enough data yet.</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {counters.map((c, i) => (
+              <CounterCard key={c.item.id} row={c} rank={i + 1} heroName={hero.name} />
+            ))}
+          </div>
+        )}
+      </section>
 
       {/* Top items */}
       <section>

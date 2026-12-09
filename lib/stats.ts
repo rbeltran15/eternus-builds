@@ -7,6 +7,11 @@ export const MIN_HERO_MATCHES = 30; // below this, a hero's win rate is too nois
 export const MIN_ITEM_MATCHES = 3;
 export const ITEMS_PER_PHASE = 12;
 
+// Counter items
+export const COUNTER_MIN_MATCHES = 100; // item needs this many games vs the hero to count
+export const COUNTER_PRIOR_GAMES = 200; // pulls small samples toward the item's normal win rate
+export const COUNTERS_TO_SHOW = 3;
+
 export function pct(value: number): string {
   return `${(value * 100).toFixed(1)}%`;
 }
@@ -115,4 +120,58 @@ export function groupItemsByPhase(
       .slice(0, ITEMS_PER_PHASE);
   }
   return result;
+}
+
+// ---------- Counter items ----------
+
+export type CounterRow = {
+  item: Item;
+  score: number; // how much better than normal this item does vs the hero (0.034 = +3.4%)
+  winRateVs: number;
+  matches: number;
+};
+
+function overallWinRate(stats: ItemStat[]): number {
+  let wins = 0;
+  let matches = 0;
+  for (const s of stats) {
+    wins += s.wins;
+    matches += s.matches;
+  }
+  return matches > 0 ? wins / matches : 0.5;
+}
+
+// Finds the items whose win rate rises the most when the enemy team has a given hero.
+export function findCounterItems(
+  vsStats: ItemStat[],
+  baseStats: ItemStat[],
+  items: Map<number, Item>,
+): CounterRow[] {
+  const baseById = new Map(baseStats.map((s) => [s.item_id, s]));
+
+  // If the hero is weak, everyone facing them wins more, no matter what they buy.
+  // Subtract that so we only credit the item itself.
+  const matchupEffect = overallWinRate(vsStats) - overallWinRate(baseStats);
+
+  const rows: CounterRow[] = [];
+  for (const s of vsStats) {
+    const item = items.get(s.item_id);
+    const base = baseById.get(s.item_id);
+    if (!item || !base || s.matches < COUNTER_MIN_MATCHES) continue;
+
+    // What we'd expect this item to win vs the hero if it were NOT a counter.
+    const expectedWr = winRate(base.wins, base.matches) + matchupEffect;
+    const adjustedWr = (s.wins + COUNTER_PRIOR_GAMES * expectedWr) / (s.matches + COUNTER_PRIOR_GAMES);
+    rows.push({
+      item,
+      score: adjustedWr - expectedWr,
+      winRateVs: winRate(s.wins, s.matches),
+      matches: s.matches,
+    });
+  }
+
+  return rows
+    .filter((r) => r.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, COUNTERS_TO_SHOW);
 }

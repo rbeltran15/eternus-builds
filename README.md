@@ -92,5 +92,6 @@ Each time you `git push` new changes, Vercel updates the site automatically.
 - **Include more ranks:** change `ETERNUS.min` in `lib/api.ts` (for example `100` adds Ascendant).
 - **Change tier cutoffs:** edit `tierFor` in `lib/stats.ts`.
 - **Show more items per phase:** change `ITEMS_PER_PHASE` in `lib/stats.ts`.
+- **Counter items:** use Eternus + Ascendant games (`HIGH_RANKS` in `lib/api.ts`). Change how many are shown (`COUNTERS_TO_SHOW`) or how many games an item needs (`COUNTER_MIN_MATCHES`) in `lib/stats.ts`.
 
 Eternus is a small player pool, so less popular heroes may have only a few dozen matches. The site warns you when the data is thin.
