@@ -5,11 +5,14 @@
 const BASE = "https://api.deadlock-api.com";
 const ONE_HOUR = 3600;
 
-// Rank badges are tier * 10 + subtier. Eternus is tier 11, so badges 110–116.
-export const ETERNUS = { min: 110, max: 116 };
-const RANK_FILTER = `min_average_badge=${ETERNUS.min}&max_average_badge=${ETERNUS.max}`;
+import { RANKS, type RankKey } from "./ranks";
 
-// Counter items need more games, so they use Eternus + Ascendant (tier 10 = badges 100+).
+function rankFilter(rank: RankKey): string {
+  const r = RANKS[rank];
+  return `min_average_badge=${r.min}&max_average_badge=${r.max}`;
+}
+
+// Counter items need more games, so they always use Eternus + Ascendant together (badges 100–116).
 export const HIGH_RANKS = { min: 100, max: 116 };
 const HIGH_RANK_FILTER = `min_average_badge=${HIGH_RANKS.min}&max_average_badge=${HIGH_RANKS.max}`;
 
@@ -122,14 +125,14 @@ export function heroImage(hero: Hero): string | undefined {
   return hero.images.icon_image_small_webp ?? hero.images.icon_image_small;
 }
 
-// ---------- Eternus statistics ----------
+// ---------- Statistics for the chosen rank ----------
 
-export function getHeroStats(): Promise<HeroStat[]> {
-  return getJson<HeroStat[]>(`/v1/analytics/hero-stats?${RANK_FILTER}`);
+export function getHeroStats(rank: RankKey): Promise<HeroStat[]> {
+  return getJson<HeroStat[]>(`/v1/analytics/hero-stats?${rankFilter(rank)}`);
 }
 
-export function getItemStats(heroId: number): Promise<ItemStat[]> {
-  return getJson<ItemStat[]>(`/v1/analytics/item-stats?hero_ids=${heroId}&${RANK_FILTER}`);
+export function getItemStats(heroId: number, rank: RankKey): Promise<ItemStat[]> {
+  return getJson<ItemStat[]>(`/v1/analytics/item-stats?hero_ids=${heroId}&${rankFilter(rank)}`);
 }
 
 // Item stats for players whose ENEMY team had this hero (Eternus + Ascendant).
@@ -142,9 +145,9 @@ export function getBaselineItemStats(): Promise<ItemStat[]> {
   return getJson<ItemStat[]>(`/v1/analytics/item-stats?${HIGH_RANK_FILTER}`);
 }
 
-export function getBuildStats(heroId: number): Promise<BuildStat[]> {
+export function getBuildStats(heroId: number, rank: RankKey): Promise<BuildStat[]> {
   return getJson<BuildStat[]>(
-    `/v1/analytics/hero-build-stats?hero_ids=${heroId}&min_matches=5&${RANK_FILTER}`,
+    `/v1/analytics/hero-build-stats?hero_ids=${heroId}&min_matches=5&${rankFilter(rank)}`,
   );
 }
 

@@ -13,7 +13,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "matches", label: "Matches" },
 ];
 
-export default function HeroTable({ rows }: { rows: HeroRow[] }) {
+export default function HeroTable({ rows, linkQuery }: { rows: HeroRow[]; linkQuery: string }) {
   const [sortKey, setSortKey] = useState<SortKey>("winRate");
   const [desc, setDesc] = useState(true);
 
@@ -54,7 +54,7 @@ export default function HeroTable({ rows }: { rows: HeroRow[] }) {
           {sorted.map((h) => (
             <tr key={h.id} className="border-t border-line bg-panel hover:bg-panel-2">
               <td className="p-2">
-                <Link href={`/hero/${h.id}`} className="flex items-center gap-2 font-medium hover:text-gold">
+                <Link href={`/hero/${h.id}${linkQuery}`} className="flex items-center gap-2 font-medium hover:text-gold">
                   {h.image && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={h.image} alt="" className="h-8 w-8 rounded object-cover" />

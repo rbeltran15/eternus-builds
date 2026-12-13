@@ -6,10 +6,12 @@ export default function BuildCard({
   build,
   stat,
   items,
+  rankLabel,
 }: {
   build: Build;
   stat: BuildStat;
   items: Map<number, Item>;
+  rankLabel: string;
 }) {
   const wr = winRate(stat.wins, stat.matches);
   const categories = build.details?.mod_categories ?? [];
@@ -20,7 +22,7 @@ export default function BuildCard({
         <div className="min-w-0">
           <h3 className="font-semibold">{build.name || "Untitled build"}</h3>
           <p className="text-xs text-muted">
-            Build #{build.hero_build_id} · used by {stat.players} Eternus players
+            Build #{build.hero_build_id} · used by {stat.players} {rankLabel} players
           </p>
         </div>
         <div className="text-right text-sm">

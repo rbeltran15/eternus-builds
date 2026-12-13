@@ -2,8 +2,7 @@ import Link from "next/link";
 import { getHeroes, getHeroStats, heroImage } from "@/lib/api";
 import { buildHeroRows, MIN_HERO_MATCHES, TIERS, type Tier } from "@/lib/stats";
 import HeroTable from "@/components/HeroTable";
-
-export const revalidate = 3600;
+import { parseRank, rankQuery, RANKS } from "@/lib/ranks";
 
 const TIER_COLORS: Record<Tier, string> = {
   S: "bg-[#e3b765] text-black",
@@ -14,16 +13,19 @@ const TIER_COLORS: Record<Tier, string> = {
   "?": "bg-panel-2 text-muted",
 };
 
-export default async function HomePage() {
-  const [heroes, stats] = await Promise.all([getHeroes(), getHeroStats()]);
+export default async function HomePage({ searchParams }: { searchParams: Promise<{ rank?: string }> }) {
+  const rank = parseRank((await searchParams).rank);
+  const label = RANKS[rank].label;
+  const q = rankQuery(rank);
+  const [heroes, stats] = await Promise.all([getHeroes(), getHeroStats(rank)]);
   const rows = buildHeroRows(heroes, stats, heroImage);
 
   return (
     <div className="space-y-8">
       <section>
-        <h1 className="text-2xl font-bold">Hero tier list</h1>
+        <h1 className="text-2xl font-bold">{label} tier list</h1>
         <p className="mt-1 text-sm text-muted">
-          Based on win rate in Eternus-rank matches. Click a hero to see top items and builds.
+          Based on win rate in {label}-rank matches over the last 30 days. Click a hero to see top items and builds.
         </p>
       </section>
 
@@ -40,7 +42,7 @@ export default async function HomePage() {
                 {inTier.map((h) => (
                   <Link
                     key={h.id}
-                    href={`/hero/${h.id}`}
+                    href={`/hero/${h.id}${q}`}
                     title={`${h.name} — ${(h.winRate * 100).toFixed(1)}% win rate`}
                     className="group flex w-16 flex-col items-center gap-1"
                   >
@@ -62,14 +64,14 @@ export default async function HomePage() {
           );
         })}
         <p className="text-xs text-muted">
-          S ≥ 53% · A ≥ 51% · B ≥ 49% · C ≥ 47% · D below. &quot;?&quot; = fewer than {MIN_HERO_MATCHES} Eternus
+          S ≥ 53% · A ≥ 51% · B ≥ 49% · C ≥ 47% · D below. &quot;?&quot; = fewer than {MIN_HERO_MATCHES} {label}{" "}
           matches, so not enough data.
         </p>
       </section>
 
       <section>
         <h2 className="mb-3 text-lg font-semibold">All heroes</h2>
-        <HeroTable rows={rows} />
+        <HeroTable rows={rows} linkQuery={q} />
       </section>
     </div>
   );

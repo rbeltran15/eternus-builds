@@ -82,14 +82,15 @@ Each time you `git push` new changes, Vercel updates the site automatically.
 
 | File | What it does |
 | --- | --- |
-| `lib/api.ts` | Every call to the Deadlock API. `ETERNUS` sets the rank filter (badges 110–116). |
+| `lib/api.ts` | Every call to the Deadlock API. |
+| `lib/ranks.ts` | The ranks in the header switcher (Eternus = badges 110–116, Ascendant = 100–106). |
 | `lib/stats.ts` | Math: win and pick rates, tier cutoffs (S ≥ 53% …), early/mid/late item grouping. |
 | `app/page.tsx` | The tier list page. |
 | `app/hero/[id]/page.tsx` | The hero page (items and builds). |
 | `components/` | Reusable pieces: hero table, item icons, build cards. |
 
 **Easy tweaks**
-- **Include more ranks:** change `ETERNUS.min` in `lib/api.ts` (for example `100` adds Ascendant).
+- **Add another rank to the switcher:** add a line to `RANKS` in `lib/ranks.ts` (for example `phantom: { label: "Phantom", min: 90, max: 96 }`).
 - **Change tier cutoffs:** edit `tierFor` in `lib/stats.ts`.
 - **Show more items per phase:** change `ITEMS_PER_PHASE` in `lib/stats.ts`.
 - **Counter items:** use Eternus + Ascendant games (`HIGH_RANKS` in `lib/api.ts`). Change how many are shown (`COUNTERS_TO_SHOW`) or how many games an item needs (`COUNTER_MIN_MATCHES`) in `lib/stats.ts`.

@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
+import RankSwitcher from "@/components/RankSwitcher";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Eternus Builds",
-  description: "Most-picked items and builds among Eternus-rank Deadlock players.",
+  description: "Most-picked items and builds among Eternus and Ascendant Deadlock players.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -16,9 +18,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="text-lg font-bold tracking-wide text-gold">
               ETERNUS BUILDS
             </Link>
-            <span className="rounded-full border border-gold/40 bg-gold/10 px-3 py-1 text-xs text-gold">
-              Eternus only · last 30 days
-            </span>
+            <Suspense fallback={null}>
+              <RankSwitcher />
+            </Suspense>
           </div>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-6">{children}</main>

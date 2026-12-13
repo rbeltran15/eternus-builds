@@ -12,25 +12,32 @@ import {
   heroImage,
 } from "@/lib/api";
 import { buildHeroRows, findCounterItems, groupItemsByPhase, pct, PHASES } from "@/lib/stats";
+import { parseRank, rankQuery, RANKS } from "@/lib/ranks";
 import ItemRowCard from "@/components/ItemRowCard";
 import BuildCard from "@/components/BuildCard";
 import CounterCard from "@/components/CounterCard";
 
-export const revalidate = 3600;
-
 const BUILDS_TO_SHOW = 6;
 
-export default async function HeroPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function HeroPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ rank?: string }>;
+}) {
   const { id } = await params;
   const heroId = Number(id);
   if (!Number.isInteger(heroId)) notFound();
+  const rank = parseRank((await searchParams).rank);
+  const label = RANKS[rank].label;
 
   const [heroes, heroStats, items, itemStats, buildStats, vsStats, baseStats] = await Promise.all([
     getHeroes(),
-    getHeroStats(),
+    getHeroStats(rank),
     getItems(),
-    getItemStats(heroId),
-    getBuildStats(heroId),
+    getItemStats(heroId, rank),
+    getBuildStats(heroId, rank),
     getItemStatsVsHero(heroId),
     getBaselineItemStats(),
   ]);
@@ -49,8 +56,8 @@ export default async function HeroPage({ params }: { params: Promise<{ id: strin
 
   return (
     <div className="space-y-8">
-      <Link href="/" className="text-sm text-muted hover:text-gold">
-        ← All heroes
+      <Link href={`/${rankQuery(rank)}`} className="text-sm text-muted hover:text-gold">
+        ← All heroes ({label})
       </Link>
 
       {/* Hero header */}
@@ -61,6 +68,7 @@ export default async function HeroPage({ params }: { params: Promise<{ id: strin
         )}
         <div>
           <h1 className="text-3xl font-bold">{hero.name}</h1>
+          <p className="text-xs text-muted">{label} rank · last 30 days</p>
           <div className="mt-2 flex flex-wrap gap-2 text-sm">
             <Stat label="Tier" value={row.tier} />
             <Stat label="Win rate" value={pct(row.winRate)} good={row.winRate >= 0.5} />
@@ -73,7 +81,7 @@ export default async function HeroPage({ params }: { params: Promise<{ id: strin
 
       {row.matches < 30 && (
         <p className="rounded-md border border-gold/40 bg-gold/10 p-3 text-sm text-gold">
-          Only {row.matches} Eternus matches recently, so these numbers may be unreliable.
+          Only {row.matches} {label} matches recently, so these numbers may be unreliable.
         </p>
       )}
 
@@ -99,7 +107,7 @@ export default async function HeroPage({ params }: { params: Promise<{ id: strin
       <section>
         <h2 className="text-xl font-semibold">Most-picked items</h2>
         <p className="mb-4 text-sm text-muted">
-          Gold bar and percentage = how often Eternus players buy it on {hero.name}. WR = win rate when bought.
+          Gold bar and percentage = how often {label} players buy it on {hero.name}. WR = win rate when bought.
           Time = average purchase time.
         </p>
         <div className="grid gap-4 md:grid-cols-3">
@@ -123,16 +131,16 @@ export default async function HeroPage({ params }: { params: Promise<{ id: strin
       <section>
         <h2 className="text-xl font-semibold">Popular builds</h2>
         <p className="mb-4 text-sm text-muted">
-          Published builds that Eternus players used most often in the last 30 days. Hover an item to see the
+          Published builds that {label} players used most often in the last 30 days. Hover an item to see the
           author&apos;s notes.
         </p>
         {topBuildStats.length === 0 ? (
-          <p className="text-sm text-muted">No build was used in at least 5 Eternus games recently.</p>
+          <p className="text-sm text-muted">No build was used in at least 5 {label} games recently.</p>
         ) : (
           <div className="grid gap-4 lg:grid-cols-2">
             {topBuildStats.map((stat, i) => {
               const build = builds[i];
-              return build ? <BuildCard key={stat.hero_build_id} build={build} stat={stat} items={items} /> : null;
+              return build ? <BuildCard key={stat.hero_build_id} build={build} stat={stat} items={items} rankLabel={label} /> : null;
             })}
           </div>
         )}
