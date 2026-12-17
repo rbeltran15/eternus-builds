@@ -9,13 +9,28 @@ import {
   getItems,
   getItemStats,
   getItemStatsVsHero,
+  getAbilityOrders,
+  getHeroAbilities,
+  getHeroMatchups,
   heroImage,
 } from "@/lib/api";
-import { buildHeroRows, findCounterItems, groupItemsByPhase, pct, PHASES } from "@/lib/stats";
+import {
+  buildHeroRows,
+  coreBuildPath,
+  findCounterItems,
+  groupItemsByPhase,
+  heroMatchups,
+  pct,
+  PHASES,
+  summarizeAbilityOrder,
+} from "@/lib/stats";
 import { parseRank, rankQuery, RANKS } from "@/lib/ranks";
 import ItemRowCard from "@/components/ItemRowCard";
 import BuildCard from "@/components/BuildCard";
 import CounterCard from "@/components/CounterCard";
+import AbilityOrder from "@/components/AbilityOrder";
+import Matchups from "@/components/Matchups";
+import CoreBuildPath from "@/components/CoreBuildPath";
 
 const BUILDS_TO_SHOW = 6;
 
@@ -32,25 +47,35 @@ export default async function HeroPage({
   const rank = parseRank((await searchParams).rank);
   const label = RANKS[rank].label;
 
-  const [heroes, heroStats, items, itemStats, buildStats, vsStats, baseStats] = await Promise.all([
-    getHeroes(),
-    getHeroStats(rank),
-    getItems(),
-    getItemStats(heroId, rank),
-    getBuildStats(heroId, rank),
-    getItemStatsVsHero(heroId),
-    getBaselineItemStats(),
-  ]);
+  const [heroes, heroStats, items, itemStats, buildStats, vsStats, baseStats, abilityOrders, matchups] =
+    await Promise.all([
+      getHeroes(),
+      getHeroStats(rank),
+      getItems(),
+      getItemStats(heroId, rank),
+      getBuildStats(heroId, rank),
+      getItemStatsVsHero(heroId),
+      getBaselineItemStats(),
+      getAbilityOrders(heroId, rank).catch(() => []),
+      getHeroMatchups().catch(() => []),
+    ]);
 
   const hero = heroes.find((h) => h.id === heroId);
   if (!hero) notFound();
+  const heroesById = new Map(heroes.map((h) => [h.id, h]));
 
   const row = buildHeroRows(heroes, heroStats, heroImage).find((r) => r.id === heroId)!;
   const phases = groupItemsByPhase(itemStats, items, row.matches);
   const counters = findCounterItems(vsStats, baseStats, items);
+  const abilitySummary = summarizeAbilityOrder(abilityOrders);
+  const { strong, weak } = heroMatchups(matchups, heroId);
+  const corePath = coreBuildPath(itemStats, items, row.matches);
 
   const topBuildStats = [...buildStats].sort((a, b) => b.matches - a.matches).slice(0, BUILDS_TO_SHOW);
-  const builds = await Promise.all(topBuildStats.map((s) => getBuild(s.hero_build_id).catch(() => null)));
+  const [abilities, builds] = await Promise.all([
+    getHeroAbilities(hero).catch(() => []),
+    Promise.all(topBuildStats.map((s) => getBuild(s.hero_build_id).catch(() => null))),
+  ]);
 
   const cardImage = hero.images.icon_hero_card_webp ?? hero.images.icon_hero_card ?? heroImage(hero);
 
@@ -100,6 +125,43 @@ export default async function HeroPage({
               <CounterCard key={c.item.id} row={c} rank={i + 1} heroName={hero.name} />
             ))}
           </div>
+        )}
+      </section>
+
+      {/* Hero matchups */}
+      <section>
+        <h2 className="text-xl font-semibold">Matchups</h2>
+        <p className="mb-4 text-sm text-muted">
+          {hero.name}&apos;s win rate against each enemy hero, compared to their usual win rate. Based on Eternus +
+          Ascendant games (at least 50 per matchup).
+        </p>
+        <Matchups strong={strong} weak={weak} heroes={heroesById} linkQuery={rankQuery(rank)} />
+      </section>
+
+      {/* Ability order */}
+      <section>
+        <h2 className="text-xl font-semibold">Ability order</h2>
+        <p className="mb-4 text-sm text-muted">
+          How {label} players spend their ability points on {hero.name}. The number on each icon is its key (1–4).
+        </p>
+        {abilitySummary && abilities.length > 0 ? (
+          <AbilityOrder summary={abilitySummary} abilities={abilities} />
+        ) : (
+          <p className="text-sm text-muted">Not enough data yet.</p>
+        )}
+      </section>
+
+      {/* Item timing */}
+      <section>
+        <h2 className="text-xl font-semibold">Core build path</h2>
+        <p className="mb-4 text-sm text-muted">
+          Items most {label} players buy on {hero.name} (at least 40% of games), in the order they usually buy them,
+          with the average buy time.
+        </p>
+        {corePath.length === 0 ? (
+          <p className="text-sm text-muted">Not enough data yet.</p>
+        ) : (
+          <CoreBuildPath rows={corePath} />
         )}
       </section>
 

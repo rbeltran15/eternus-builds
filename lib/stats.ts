@@ -1,7 +1,7 @@
 // Turns raw API numbers into the things we show: win rates, pick rates,
 // tiers, and items grouped by game phase.
 
-import type { Hero, HeroStat, Item, ItemStat } from "./api";
+import type { AbilityOrderStat, Hero, HeroMatchup, HeroStat, Item, ItemStat } from "./api";
 
 export const MIN_HERO_MATCHES = 30; // below this, a hero's win rate is too noisy to tier
 export const MIN_ITEM_MATCHES = 3;
@@ -184,4 +184,85 @@ export function findCounterItems(
     .filter((r) => r.buyLift >= COUNTER_MIN_BUY_LIFT && r.score >= 0)
     .sort((a, b) => b.buyLift - a.buyLift)
     .slice(0, COUNTERS_TO_SHOW);
+}
+
+// ---------- Ability order ----------
+
+export type AbilityOrderSummary = {
+  order: number[]; // ability id for each point spent, in order
+  times: number[]; // average game time (seconds) of each point
+  maxOrder: number[]; // abilities in the order they get fully upgraded
+  matches: number;
+  winRate: number;
+  share: number; // fraction of all games that used exactly this order
+};
+
+// Picks the most played ability order and works out which ability gets maxed first.
+export function summarizeAbilityOrder(orders: AbilityOrderStat[]): AbilityOrderSummary | null {
+  if (orders.length === 0) return null;
+  const total = orders.reduce((sum, o) => sum + o.matches, 0);
+  const top = [...orders].sort((a, b) => b.matches - a.matches)[0];
+
+  // An ability is "maxed" when it receives its last point in this order.
+  const lastIndex = new Map<number, number>();
+  top.abilities.forEach((id, i) => lastIndex.set(id, i));
+  const maxOrder = [...lastIndex.entries()].sort((a, b) => a[1] - b[1]).map(([id]) => id);
+
+  return {
+    order: top.abilities,
+    times: top.avg_upgrade_times_s,
+    maxOrder,
+    matches: top.matches,
+    winRate: winRate(top.wins, top.matches),
+    share: total > 0 ? top.matches / total : 0,
+  };
+}
+
+// ---------- Hero matchups ----------
+
+export type MatchupRow = {
+  heroId: number;
+  winRate: number; // this hero's win rate against that enemy
+  diff: number; // compared to this hero's usual win rate
+  matches: number;
+};
+
+export const MATCHUPS_TO_SHOW = 3;
+
+export function heroMatchups(all: HeroMatchup[], heroId: number): { strong: MatchupRow[]; weak: MatchupRow[] } {
+  const mine = all.filter((m) => m.hero_id === heroId && m.matches_played > 0);
+  const wins = mine.reduce((s, m) => s + m.wins, 0);
+  const games = mine.reduce((s, m) => s + m.matches_played, 0);
+  const usual = games > 0 ? wins / games : 0.5;
+
+  const rows = mine.map((m) => {
+    const wr = m.wins / m.matches_played;
+    return { heroId: m.enemy_hero_id, winRate: wr, diff: wr - usual, matches: m.matches_played };
+  });
+  const sorted = rows.sort((a, b) => b.diff - a.diff);
+  return {
+    strong: sorted.filter((r) => r.diff > 0).slice(0, MATCHUPS_TO_SHOW),
+    weak: sorted.filter((r) => r.diff < 0).reverse().slice(0, MATCHUPS_TO_SHOW),
+  };
+}
+
+// ---------- Item timing (core build path) ----------
+
+export const CORE_MIN_PICK_RATE = 0.4; // bought in at least 40% of games
+export const CORE_MAX_ITEMS = 10;
+
+// The items most players buy, in the order they usually buy them.
+export function coreBuildPath(itemStats: ItemStat[], items: Map<number, Item>, heroMatches: number): ItemRow[] {
+  const rows: ItemRow[] = [];
+  for (const s of itemStats) {
+    const item = items.get(s.item_id);
+    if (!item || heroMatches === 0) continue;
+    const pickRate = Math.min(1, s.matches / heroMatches);
+    if (pickRate < CORE_MIN_PICK_RATE) continue;
+    rows.push({ item, matches: s.matches, pickRate, winRate: winRate(s.wins, s.matches), avgBuyTime: s.avg_buy_time_s });
+  }
+  return rows
+    .sort((a, b) => b.pickRate - a.pickRate)
+    .slice(0, CORE_MAX_ITEMS)
+    .sort((a, b) => a.avgBuyTime - b.avgBuyTime);
 }

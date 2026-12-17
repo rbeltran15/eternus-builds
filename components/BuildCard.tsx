@@ -1,4 +1,5 @@
 import ItemIcon from "./ItemIcon";
+import CopyBuildId from "./CopyBuildId";
 import type { Build, BuildStat, Item } from "@/lib/api";
 import { pct, winRate } from "@/lib/stats";
 
@@ -25,9 +26,12 @@ export default function BuildCard({
             Build #{build.hero_build_id} · used by {stat.players} {rankLabel} players
           </p>
         </div>
-        <div className="text-right text-sm">
-          <span className={`font-semibold ${wr >= 0.5 ? "text-win" : "text-loss"}`}>{pct(wr)} WR</span>
-          <span className="text-muted"> · {stat.matches} games</span>
+        <div className="flex flex-col items-end gap-1 text-sm">
+          <div>
+            <span className={`font-semibold ${wr >= 0.5 ? "text-win" : "text-loss"}`}>{pct(wr)} WR</span>
+            <span className="text-muted"> · {stat.matches} games</span>
+          </div>
+          <CopyBuildId id={build.hero_build_id} />
         </div>
       </header>
 

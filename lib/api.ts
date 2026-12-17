@@ -30,6 +30,35 @@ export type Hero = {
     icon_hero_card_webp?: string;
     icon_hero_card?: string;
   };
+  // Maps slots like "signature1" to ability class names.
+  items?: Record<string, string>;
+};
+
+export type Ability = {
+  id: number;
+  name: string;
+  class_name: string;
+  type: string;
+  ability_type?: string;
+  image_webp?: string;
+  image?: string;
+  slot: number; // 1–4, the key you press in game
+};
+
+export type AbilityOrderStat = {
+  abilities: number[]; // one entry per ability point spent, in order
+  avg_upgrade_times_s: number[];
+  wins: number;
+  losses: number;
+  matches: number;
+  players: number;
+};
+
+export type HeroMatchup = {
+  hero_id: number;
+  enemy_hero_id: number;
+  wins: number;
+  matches_played: number;
 };
 
 export type SlotType = "weapon" | "spirit" | "vitality";
@@ -143,6 +172,28 @@ export function getItemStatsVsHero(heroId: number): Promise<ItemStat[]> {
 // Normal item stats across all games (Eternus + Ascendant), used as the comparison point.
 export function getBaselineItemStats(): Promise<ItemStat[]> {
   return getJson<ItemStat[]>(`/v1/analytics/item-stats?${HIGH_RANK_FILTER}`);
+}
+
+// The hero's 4 abilities, with their key number (1–4).
+export async function getHeroAbilities(hero: Hero): Promise<Ability[]> {
+  const all = await getJson<Omit<Ability, "slot">[]>(`/v1/assets/items/by-hero-id/${hero.id}`);
+  const abilities: Ability[] = [];
+  for (let slot = 1; slot <= 4; slot++) {
+    const className = hero.items?.[`signature${slot}`];
+    const found = all.find((a) => a.class_name === className);
+    if (found) abilities.push({ ...found, slot });
+  }
+  return abilities;
+}
+
+// Most common ability upgrade orders for a hero at the chosen rank.
+export function getAbilityOrders(heroId: number, rank: RankKey): Promise<AbilityOrderStat[]> {
+  return getJson<AbilityOrderStat[]>(`/v1/analytics/ability-order-stats?hero_id=${heroId}&${rankFilter(rank)}`);
+}
+
+// Hero-vs-hero results (Eternus + Ascendant, so there are enough games per pair).
+export function getHeroMatchups(): Promise<HeroMatchup[]> {
+  return getJson<HeroMatchup[]>(`/v1/analytics/hero-counter-stats?min_matches=50&${HIGH_RANK_FILTER}`);
 }
 
 export function getBuildStats(heroId: number, rank: RankKey): Promise<BuildStat[]> {
